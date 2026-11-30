@@ -1086,12 +1086,18 @@
     }
 
     // --- Cartão selecionado ---
+    function cartaoPedidoNaUrl() {
+      const ref = new URLSearchParams(window.location.search).get('cartao');
+      if (!ref) return null;
+      return cartoesCache.find((c) => c.id === ref || String((c.data && c.data.numero) || '') === ref) || null;
+    }
+
     async function carregarCartoes() {
       cartoesCache = await F.api('/api/cartoes');
       if (cartaoSelecionado) {
         cartaoSelecionado = cartoesCache.find((c) => c.id === cartaoSelecionado.id) || cartoesCache[0] || null;
       } else if (cartoesCache.length) {
-        cartaoSelecionado = cartoesCache[0];
+        cartaoSelecionado = cartaoPedidoNaUrl() || cartoesCache[0];
       }
       renderizarCartoes();
       atualizarPainelCartao();

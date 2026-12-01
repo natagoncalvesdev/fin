@@ -468,10 +468,9 @@
 
     <section class="home-card home-saldo" id="saldoCard">
       <div>
-        <div class="home-rot">Saldo disponível</div>
+        <div class="home-rot">Saldo previsto</div>
         <div class="home-saldo-valor" id="saldoValor">R$ 0,00</div>
         <span class="home-selo" id="saldoSelo">—</span>
-        <small class="home-previsao" id="saldoPrevisao" hidden></small>
       </div>
       <div class="home-medidor">
         <div class="home-rot">Receita comprometida</div>
@@ -615,6 +614,7 @@
       const despesasPrevistas = contas + cartao.previsao + debito;
       return {
         despesas,
+        despesasPrevistas,
         receitas,
         reservado,
         saldo: receitas - despesas - reservado,
@@ -636,14 +636,14 @@
       const selo = document.getElementById('saldoSelo');
       const barra = document.getElementById('saldoMedidor');
       const texto = document.getElementById('saldoMedidorTexto');
-      valor.textContent = F.formatar(t.saldo);
-      valor.classList.toggle('neg', t.saldo < 0);
+      valor.textContent = F.formatar(t.saldoPrevisto);
+      valor.classList.toggle('neg', t.saldoPrevisto < 0);
 
-      const negativo = t.saldo < 0;
+      const negativo = t.saldoPrevisto < 0;
       selo.textContent = negativo ? 'Despesas acima das receitas' : 'Dentro do orçamento';
       selo.classList.toggle('ok', !negativo);
 
-      const comprometido = t.despesas + t.reservado;
+      const comprometido = t.despesasPrevistas + t.reservado;
       let pct = 0;
       if (t.receitas > 0) pct = (comprometido / t.receitas) * 100;
       else if (comprometido > 0) pct = 100;
@@ -657,15 +657,6 @@
         texto.textContent = Math.round(pct) + '% da receita do mês já foi gasta';
       } else {
         texto.textContent = Math.round(pct) + '% da receita do mês foi gasta';
-      }
-
-      const previsao = document.getElementById('saldoPrevisao');
-      if (t.saldo - t.saldoPrevisto > 0.004) {
-        previsao.hidden = false;
-        previsao.textContent = `Saldo previsto ${F.formatar(t.saldoPrevisto)}`;
-      } else {
-        previsao.hidden = true;
-        previsao.textContent = '';
       }
 
       document.getElementById('receitasValor').textContent = F.formatar(t.receitas);

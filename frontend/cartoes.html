@@ -281,6 +281,10 @@
     .compra-row b { font-size: 14px; font-weight: 600; display: block; }
     .compra-row small { font-size: 12px; color: var(--text-secondary); }
     .compra-row .v { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .compra-row.compra-anuidade { cursor: default; }
+    .compra-row.compra-anuidade.isenta { opacity: 0.45; }
+    .compra-row.compra-anuidade.isenta b,
+    .compra-row.compra-anuidade.isenta .v { text-decoration: line-through; }
     .compra-fim { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
     .compra-flag {
       font: 600 11px var(--font-family); border: 0; border-radius: 99px;
@@ -809,7 +813,7 @@
             <input id="cartaoAnuidadeIsencaoModal" placeholder="0,00" inputmode="numeric" autocomplete="off" />
           </div>
         </div>
-        <p class="aparencia-nota">Anuidade cobrada em cada mês. Ela fica isenta quando a fatura daquele mês atinge o mínimo. Deixe a anuidade em branco se o cartão não cobra.</p>
+        <p class="aparencia-nota">Anuidade cobrada em cada mês. Ela fica isenta quando o que já caiu na fatura atinge o mínimo. Deixe a anuidade em branco se o cartão não cobra, e o mínimo em branco para cobrar todo mês.</p>
         <div>
           <label class="fin-field-label">Aparência</label>
           <div class="temas-grade" id="temasCartao"></div>
@@ -1006,6 +1010,20 @@
       return (lista || []).filter((c) => compraPertenceAoCartao(c, cartaoSelecionado));
     }
 
+    function anuidadeDoMes(cartao, compras) {
+      const dados = (cartao && cartao.data) || {};
+      const valor = Number(dados.anuidadeMensal) || 0;
+      const minimo = Number(dados.anuidadeIsencao) || 0;
+      if (valor <= 0.004) return null;
+      const gasto = (compras || []).reduce((soma, item) => (
+        soma + (F.compraNaFatura(item) ? Number(item.valor || 0) : 0)
+      ), 0);
+      return {
+        valor,
+        isenta: minimo > 0.004 && gasto + 0.004 >= minimo,
+      };
+    }
+
     function refCartao(cartao) {
       return String((cartao && cartao.data && cartao.data.numero) || '').trim();
     }
@@ -1170,7 +1188,12 @@
       const mes = periodo && periodo.mes ? periodo.mes.toLowerCase() : 'mês';
       document.getElementById('faturaRotulo').textContent = `Fatura de ${mes}`;
       const compras = cartaoSelecionado ? comprasDoCartao(dadosMesAtual.cartao) : [];
+      const anuidade = anuidadeDoMes(cartaoSelecionado, compras);
       const saldos = F.saldosCartao(compras);
+      if (anuidade && !anuidade.isenta) {
+        saldos.atual += anuidade.valor;
+        saldos.previsao += anuidade.valor;
+      }
       const total = saldos.previsao;
       document.getElementById('faturaAtual').textContent = F.formatar(saldos.atual);
       document.getElementById('faturaPrevisao').textContent = F.formatar(saldos.previsao);
@@ -1185,7 +1208,8 @@
       }
       atualizarToggleFatura();
       const partes = Object.keys(TIPOS_COMPRA).map((k) => {
-        const valor = compras.filter((c) => tipoCompra(c) === k).reduce((s, c) => s + Number(c.valor || 0), 0);
+        let valor = compras.filter((c) => tipoCompra(c) === k).reduce((s, c) => s + Number(c.valor || 0), 0);
+        if (k === 'unica' && anuidade && !anuidade.isenta) valor += anuidade.valor;
         return [k, valor, total ? (valor / total) * 100 : 0];
       });
       document.getElementById('faturaPilha').innerHTML = partes
@@ -1214,7 +1238,10 @@
       }
       const compras = comprasDoCartao(dadosMesAtual.cartao)
         .filter((c) => filtroCompras === 'todas' || tipoCompra(c) === filtroCompras);
-      if (!compras.length) {
+      const anuidade = (filtroCompras === 'todas' || filtroCompras === 'unica')
+        ? anuidadeDoMes(cartaoSelecionado, comprasDoCartao(dadosMesAtual.cartao))
+        : null;
+      if (!compras.length && !anuidade) {
         lista.innerHTML = '<div class="lista-vazia">Nenhuma compra nesta categoria.</div>';
         return;
       }
@@ -1269,6 +1296,19 @@
         }
         lista.appendChild(row);
       });
+      if (anuidade) lista.appendChild(linhaAnuidade(anuidade));
+    }
+
+    function linhaAnuidade(anuidade) {
+      const row = document.createElement('div');
+      row.className = `compra-row compra-anuidade${anuidade.isenta ? ' isenta' : ''}`;
+      const detalhe = anuidade.isenta ? 'Isenta neste mês' : 'Cobrada neste mês';
+      row.innerHTML = `
+        <div class="compra-ini" style="background:#64748b1a;color:#64748b">A</div>
+        <div><b>Anuidade</b><small>${detalhe}</small></div>
+        <span class="compra-fim"><span class="v">${F.formatar(anuidade.valor)}</span></span>
+      `;
+      return row;
     }
 
     // --- Linha do tempo (rolagem infinita até a primeira fatura zerada de cada lado) ---
@@ -1323,13 +1363,14 @@
       }));
       return alvos.map((alvo) => {
         const dados = alvo.off === offSel ? dadosMesAtual : ((porAno[alvo.ano] || {})[alvo.mes] || {});
-        const valor = (dados.cartao || [])
-          .filter((c) => compraPertenceAoCartao(c, cartaoSelecionado))
-          .reduce((s, c) => s + Number(c.valor || 0), 0);
-        const zerada = valor < 0.005;
+        const comprasMes = (dados.cartao || []).filter((c) => compraPertenceAoCartao(c, cartaoSelecionado));
+        const anuidade = anuidadeDoMes(cartaoSelecionado, comprasMes);
+        const valorCompras = comprasMes.reduce((s, c) => s + Number(c.valor || 0), 0);
+        const valor = valorCompras + (anuidade && !anuidade.isenta ? anuidade.valor : 0);
+        const zerada = valorCompras < 0.005;
         let rotulo = 'Prevista';
         if (alvo.off === 0) rotulo = 'Atual';
-        else if (alvo.off < 0 && zerada) rotulo = 'Sem fatura';
+        else if (alvo.off < 0 && valor < 0.005) rotulo = 'Sem fatura';
         else if (alvo.off < 0) rotulo = dados.cartaoStatus === 'pago' ? 'Paga' : 'Em aberto';
         const abrev = alvo.mes.slice(0, 3);
         return {

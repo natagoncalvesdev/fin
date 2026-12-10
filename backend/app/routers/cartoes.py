@@ -45,6 +45,8 @@ class CartaoCreate(BaseModel):
     tema: str | None = None
     corInicio: str | None = None
     corFim: str | None = None
+    anuidadeMensal: float | None = Field(default=None, ge=0)
+    anuidadeIsencao: float | None = Field(default=None, ge=0)
 
 
 class CartaoUpdate(BaseModel):
@@ -56,6 +58,12 @@ class CartaoUpdate(BaseModel):
     tema: str | None = None
     corInicio: str | None = None
     corFim: str | None = None
+    anuidadeMensal: float | None = Field(default=None, ge=0)
+    anuidadeIsencao: float | None = Field(default=None, ge=0)
+
+
+def _moeda(valor: float | None) -> float:
+    return round(float(valor or 0), 2)
 
 
 def _normalizar_cor(valor: str | None) -> str | None:
@@ -141,6 +149,8 @@ def create_cartao(
         final_cartao=body.numero,
         nome=body.nome,
         vencimento=body.vencimento,
+        anuidade_mensal=_moeda(body.anuidadeMensal),
+        anuidade_isencao=_moeda(body.anuidadeIsencao),
         created_at=datetime.utcnow(),
     )
     _definir_aparencia(cartao, body.tema, body.corInicio, body.corFim)
@@ -181,6 +191,10 @@ def update_cartao(
         cartao.nome = body.nome
     if body.vencimento is not None:
         cartao.vencimento = body.vencimento
+    if body.anuidadeMensal is not None:
+        cartao.anuidade_mensal = _moeda(body.anuidadeMensal)
+    if body.anuidadeIsencao is not None:
+        cartao.anuidade_isencao = _moeda(body.anuidadeIsencao)
     if body.situacao is not None:
         cartao.situacao = body.situacao
     if "tema" in body.model_fields_set:

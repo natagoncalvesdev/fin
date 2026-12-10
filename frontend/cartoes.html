@@ -416,6 +416,11 @@
       color: var(--text-secondary);
     }
 
+    #cartaoAnuidadeModal,
+    #cartaoAnuidadeIsencaoModal {
+      width: 100%;
+    }
+
     .anticipate-hint {
       margin: 0;
       font-size: 13px;
@@ -794,6 +799,17 @@
             <select id="cartaoVencimentoModal"><option value="">Dia</option></select>
           </div>
         </div>
+        <div class="form-row">
+          <div style="flex:1; min-width:180px;">
+            <label class="fin-field-label" for="cartaoAnuidadeModal">Anuidade por mês</label>
+            <input id="cartaoAnuidadeModal" placeholder="0,00" inputmode="numeric" autocomplete="off" />
+          </div>
+          <div style="flex:1; min-width:180px;">
+            <label class="fin-field-label" for="cartaoAnuidadeIsencaoModal">Mínimo para isentar</label>
+            <input id="cartaoAnuidadeIsencaoModal" placeholder="0,00" inputmode="numeric" autocomplete="off" />
+          </div>
+        </div>
+        <p class="aparencia-nota">Anuidade cobrada em cada mês. Ela fica isenta quando a fatura daquele mês atinge o mínimo. Deixe a anuidade em branco se o cartão não cobra.</p>
         <div>
           <label class="fin-field-label">Aparência</label>
           <div class="temas-grade" id="temasCartao"></div>
@@ -1745,6 +1761,11 @@
       });
     }
 
+    function preencherAnuidade(anuidade, isencao) {
+      F.definirMoeda(document.getElementById('cartaoAnuidadeModal'), anuidade || 0);
+      F.definirMoeda(document.getElementById('cartaoAnuidadeIsencaoModal'), isencao || 0);
+    }
+
     function dadosPreviewCartao() {
       return {
         numero: document.getElementById('cartaoNumeroModal').value.trim(),
@@ -1800,6 +1821,8 @@
     }
 
     montarTemas();
+    F.ligarMascaraMoeda(document.getElementById('cartaoAnuidadeModal'));
+    F.ligarMascaraMoeda(document.getElementById('cartaoAnuidadeIsencaoModal'));
     ['cartaoNumeroModal', 'cartaoBandeiraModal', 'cartaoVencimentoModal', 'corInicioCartao', 'corFimCartao'].forEach((id) => {
       const campo = document.getElementById(id);
       campo.addEventListener('input', () => {
@@ -1825,6 +1848,7 @@
       document.getElementById('corInicioCartao').value = '#1b2b66';
       document.getElementById('corFimCartao').value = '#0a1030';
       popularVencimento('');
+      preencherAnuidade(0, 0);
       pintarAmostraPersonalizada();
       selecionarTema('bandeira');
       document.getElementById('formCartao').style.display = 'flex';
@@ -1840,6 +1864,7 @@
       document.getElementById('corInicioCartao').value = corHex(d.corInicio) ? d.corInicio : '#1b2b66';
       document.getElementById('corFimCartao').value = corHex(d.corFim) ? d.corFim : '#0a1030';
       popularVencimento(d.vencimento || '');
+      preencherAnuidade(d.anuidadeMensal, d.anuidadeIsencao);
       pintarAmostraPersonalizada();
       const tema = TEMAS_CARTAO.some((item) => item.id === d.tema) ? d.tema : 'bandeira';
       selecionarTema(tema);
@@ -1859,7 +1884,14 @@
       if (!bandeira) return window.finToast?.('Selecione a bandeira.', { type: 'error' });
       if (!vencimento) return window.finToast?.('Selecione o dia de vencimento.', { type: 'error' });
 
-      const payload = { numero, bandeira, vencimento, tema: temaForm };
+      const payload = {
+        numero,
+        bandeira,
+        vencimento,
+        tema: temaForm,
+        anuidadeMensal: F.lerMoeda(document.getElementById('cartaoAnuidadeModal')),
+        anuidadeIsencao: F.lerMoeda(document.getElementById('cartaoAnuidadeIsencaoModal')),
+      };
       if (temaForm === 'personalizado') {
         payload.corInicio = document.getElementById('corInicioCartao').value;
         payload.corFim = document.getElementById('corFimCartao').value;

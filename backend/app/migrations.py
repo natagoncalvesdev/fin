@@ -125,6 +125,18 @@ def run_migrations(engine: Engine) -> None:
         conn.execute(text("ALTER TABLE cartao ADD COLUMN IF NOT EXISTS tema VARCHAR(40)"))
         conn.execute(text("ALTER TABLE cartao ADD COLUMN IF NOT EXISTS cor_inicio VARCHAR(7)"))
         conn.execute(text("ALTER TABLE cartao ADD COLUMN IF NOT EXISTS cor_fim VARCHAR(7)"))
+        conn.execute(
+            text(
+                "ALTER TABLE cartao ADD COLUMN IF NOT EXISTS "
+                "anuidade_mensal DOUBLE PRECISION NOT NULL DEFAULT 0"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE cartao ADD COLUMN IF NOT EXISTS "
+                "anuidade_isencao DOUBLE PRECISION NOT NULL DEFAULT 0"
+            )
+        )
 
         # Parcelas de cofrinho antigas: nome "Cofrinho: <meta>" -> título + descrição.
         conn.execute(

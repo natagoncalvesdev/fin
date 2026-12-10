@@ -124,6 +124,10 @@ class Cartao(Base):
     tema: Mapped[str | None] = mapped_column(String(40), nullable=True)
     cor_inicio: Mapped[str | None] = mapped_column(String(7), nullable=True)
     cor_fim: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    # Anuidade cobrada em cada fatura, e o total da fatura a partir do qual
+    # ela fica isenta naquele mês. Zero na anuidade significa que não cobra.
+    anuidade_mensal: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    anuidade_isencao: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     situacao: Mapped[str] = mapped_column(String(20), default="ativo")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
@@ -148,6 +152,8 @@ class Cartao(Base):
             data["corInicio"] = self.cor_inicio
         if self.cor_fim:
             data["corFim"] = self.cor_fim
+        data["anuidadeMensal"] = float(self.anuidade_mensal or 0)
+        data["anuidadeIsencao"] = float(self.anuidade_isencao or 0)
         return data
 
 

@@ -21,7 +21,7 @@
   <script src="js/fin-run-once.js"></script>
   <script src="js/fin-config.js?v=1"></script>
   <script src="js/fin-sdk.js?v=6"></script>
-  <script src="js/fin-financeiro-shared.js?v=11"></script>
+  <script src="js/fin-financeiro-shared.js?v=12"></script>
   <script src="sidebar.js?v=9"></script>
   <style>
     * { box-sizing: border-box; }
@@ -208,6 +208,8 @@
     .fatura-comp div { display: grid; grid-template-columns: 10px 1fr auto 44px; gap: 10px; align-items: center; }
     .fatura-comp i { width: 10px; height: 10px; border-radius: 3px; }
     .fatura-comp span:last-child { text-align: right; color: var(--text-secondary); }
+    .fatura-anuidade-isenta { opacity: 0.45; }
+    .fatura-anuidade-isenta b { text-decoration: line-through; }
     .lt-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .lt-cab .section-card-title { margin-bottom: 0; }
     .lt-cab .section-card-title small { font-weight: 500; color: var(--text-secondary); margin-left: 6px; }
@@ -1011,17 +1013,7 @@
     }
 
     function anuidadeDoMes(cartao, compras) {
-      const dados = (cartao && cartao.data) || {};
-      const valor = Number(dados.anuidadeMensal) || 0;
-      const minimo = Number(dados.anuidadeIsencao) || 0;
-      if (valor <= 0.004) return null;
-      const gasto = (compras || []).reduce((soma, item) => (
-        soma + (F.compraNaFatura(item) ? Number(item.valor || 0) : 0)
-      ), 0);
-      return {
-        valor,
-        isenta: minimo > 0.004 && gasto + 0.004 >= minimo,
-      };
+      return F.anuidadeDoMes(cartao, compras);
     }
 
     function refCartao(cartao) {
@@ -1208,17 +1200,26 @@
       }
       atualizarToggleFatura();
       const partes = Object.keys(TIPOS_COMPRA).map((k) => {
-        let valor = compras.filter((c) => tipoCompra(c) === k).reduce((s, c) => s + Number(c.valor || 0), 0);
-        if (k === 'unica' && anuidade && !anuidade.isenta) valor += anuidade.valor;
+        const valor = compras.filter((c) => tipoCompra(c) === k).reduce((s, c) => s + Number(c.valor || 0), 0);
         return [k, valor, total ? (valor / total) * 100 : 0];
       });
-      document.getElementById('faturaPilha').innerHTML = partes
+      const barra = partes
         .filter((parte) => parte[1] > 0)
-        .map(([k, , pct]) => `<div style="width:${pct}%;background:${TIPOS_COMPRA[k][1]}"></div>`)
-        .join('');
-      document.getElementById('faturaComp').innerHTML = partes.map(([k, valor, pct]) => (
+        .map(([k, , pct]) => `<div style="width:${pct}%;background:${TIPOS_COMPRA[k][1]}"></div>`);
+      if (anuidade && !anuidade.isenta && total) {
+        barra.push(`<div style="width:${(anuidade.valor / total) * 100}%;background:#64748b"></div>`);
+      }
+      document.getElementById('faturaPilha').innerHTML = barra.join('');
+      const linhasComp = partes.map(([k, valor, pct]) => (
         `<div><i style="background:${TIPOS_COMPRA[k][1]}"></i><span>${TIPOS_COMPRA[k][0]}</span><b>${F.formatar(valor)}</b><span>${Math.round(pct)}%</span></div>`
-      )).join('');
+      ));
+      if (anuidade && !anuidade.isenta) {
+        const pct = total ? Math.round((anuidade.valor / total) * 100) : 0;
+        linhasComp.push(`<div><i style="background:#64748b"></i><span>Anuidade</span><b>${F.formatar(anuidade.valor)}</b><span>${pct}%</span></div>`);
+      } else if (anuidade) {
+        linhasComp.push(`<div class="fatura-anuidade-isenta"><i style="background:#64748b"></i><span>Anuidade</span><b>${F.formatar(anuidade.valor)}</b><span>Isenta</span></div>`);
+      }
+      document.getElementById('faturaComp').innerHTML = linhasComp.join('');
       renderizarCompras();
     }
 

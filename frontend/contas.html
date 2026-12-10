@@ -21,7 +21,7 @@
   <script src="js/fin-run-once.js"></script>
   <script src="js/fin-config.js?v=1"></script>
   <script src="js/fin-sdk.js?v=6"></script>
-  <script src="js/fin-financeiro-shared.js?v=11"></script>
+  <script src="js/fin-financeiro-shared.js?v=12"></script>
   <script src="sidebar.js?v=9"></script>
   <style>
     * { box-sizing: border-box; }
@@ -567,6 +567,9 @@
       const totalContas = soma(contas);
       const pagoContas = soma(contas.filter((c) => c.status === 'pago'));
       const cartao = F.saldosCartao(data.cartao);
+      const anuidade = F.acrescimoAnuidade(cartoesLista, data.cartao);
+      cartao.atual += anuidade;
+      cartao.previsao += anuidade;
       const cartaoPago = (data.cartaoStatus || 'pendente') === 'pago';
       const totalDebito = soma(data.debito);
 
@@ -637,15 +640,17 @@
       });
       const usados = new Set();
       const linhas = [];
-      const incluir = (id, numero, itens) => {
+      const incluir = (id, numero, itens, cartao) => {
         const saldo = F.saldosCartao(itens);
-        if (saldo.previsao <= 0) return;
+        const anuidade = cartao ? F.anuidadeDoMes(cartao, itens) : null;
+        const extra = anuidade && !anuidade.isenta ? anuidade.valor : 0;
+        if (saldo.previsao + extra <= 0.004) return;
         linhas.push({
           id,
           numero,
           qtd: itens.length,
-          atual: saldo.atual,
-          previsao: saldo.previsao,
+          atual: saldo.atual + extra,
+          previsao: saldo.previsao + extra,
         });
       };
       cartoesLista.forEach((cartao) => {
@@ -659,13 +664,13 @@
           itens.push(...grupos.get(cartao.id));
           usados.add(cartao.id);
         }
-        if (itens.length) incluir(cartao.id, numero, itens);
+        incluir(cartao.id, numero, itens, cartao);
       });
       grupos.forEach((itens, chave) => {
         if (chave === '_' || usados.has(chave)) return;
-        incluir(chave, chave, itens);
+        incluir(chave, chave, itens, null);
       });
-      if (grupos.has('_')) incluir('', '', grupos.get('_'));
+      if (grupos.has('_')) incluir('', '', grupos.get('_'), null);
       linhas.sort((a, b) => String(a.numero).localeCompare(String(b.numero), 'pt-BR'));
       return linhas;
     }
@@ -708,6 +713,9 @@
       faturas.forEach((fatura) => {
         const fora = fatura.previsao - fatura.atual;
         const previsto = fora > 0.004 ? ` · previsto ${F.formatar(fatura.previsao)}` : '';
+        const rotuloCompras = fatura.qtd
+          ? `${plural(fatura.qtd, 'compra', 'compras')}${previsto}`
+          : 'Anuidade';
         const destino = fatura.numero || fatura.id
           ? `cartoes.html?cartao=${encodeURIComponent(fatura.numero || fatura.id)}`
           : 'cartoes.html';
@@ -715,7 +723,7 @@
           icone: ICONE_CARTAO,
           classeIcone: 'cartao',
           titulo: fatura.numero ? `Cartão final ${fatura.numero}` : 'Fatura do cartão',
-          subtitulo: `${plural(fatura.qtd, 'compra', 'compras')}${previsto}`,
+          subtitulo: rotuloCompras,
           valor: fatura.atual,
           status: cartaoStatus,
           onClick: () => { window.location.href = destino; },

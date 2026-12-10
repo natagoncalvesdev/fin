@@ -651,6 +651,32 @@
     return { atual, previsao };
   }
 
+  function anuidadeDoMes(cartao, compras) {
+    const dados = (cartao && cartao.data) || {};
+    const valor = Number(dados.anuidadeMensal) || 0;
+    const minimo = Number(dados.anuidadeIsencao) || 0;
+    if (valor <= 0.004) return null;
+    const gasto = (compras || []).reduce((soma, item) => (
+      soma + (compraNaFatura(item) ? Number(item.valor || 0) : 0)
+    ), 0);
+    return {
+      valor,
+      isenta: minimo > 0.004 && gasto + 0.004 >= minimo,
+    };
+  }
+
+  function acrescimoAnuidade(cartoes, compras) {
+    const lista = compras || [];
+    let soma = 0;
+    (cartoes || []).forEach((cartao) => {
+      const numero = String((cartao.data && cartao.data.numero) || '').trim();
+      const itens = lista.filter((item) => item.cartaoId === numero || item.cartaoId === cartao.id);
+      const anuidade = anuidadeDoMes(cartao, itens);
+      if (anuidade && !anuidade.isenta) soma += anuidade.valor;
+    });
+    return soma;
+  }
+
   async function alternarNaFatura(item) {
     try {
       const res = await api(`/api/financeiro/compras-cartao/${item.id}`, {
@@ -889,6 +915,8 @@
     atualizarStatusFatura,
     compraNaFatura,
     saldosCartao,
+    anuidadeDoMes,
+    acrescimoAnuidade,
     alternarNaFatura,
     ligarUsoReserva,
     consumirReserva,

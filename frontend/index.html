@@ -21,7 +21,7 @@
   <script src="js/fin-run-once.js"></script>
   <script src="js/fin-config.js?v=1"></script>
   <script src="js/fin-sdk.js?v=6"></script>
-  <script src="js/fin-financeiro-shared.js?v=10"></script>
+  <script src="js/fin-financeiro-shared.js?v=12"></script>
   <script src="sidebar.js?v=9"></script>
   <style>
     * { box-sizing: border-box; }
@@ -594,6 +594,7 @@
 
     let periodo = null;
     let observador = null;
+    let cartoesHome = [];
 
     const CORES_CATEGORIA = ['#2563eb', '#0ea5e9', '#7c3aed', '#f59e0b', '#ef4444', '#94a3b8'];
 
@@ -607,6 +608,9 @@
     function calcularTotais(data) {
       const contas = (data.contas || []).reduce((a, i) => a + Number(i.valor || 0), 0);
       const cartao = F.saldosCartao(data.cartao);
+      const anuidade = F.acrescimoAnuidade(cartoesHome, data.cartao);
+      cartao.atual += anuidade;
+      cartao.previsao += anuidade;
       const debito = (data.debito || []).reduce((a, i) => a + Number(i.valor || 0), 0);
       const receitas = (data.adicionais || []).reduce((a, i) => a + Number(i.valor || 0), 0);
       const reservado = (data.reservado || []).reduce((a, i) => a + Number(i.valor || 0), 0);
@@ -812,6 +816,9 @@
         .filter((c) => c.status !== 'pago')
         .map((c) => ({ titulo: c.nome, sub: c.categoria, valor: Number(c.valor || 0) }));
       const cartao = F.saldosCartao(data.cartao);
+      const anuidadeHome = F.acrescimoAnuidade(cartoesHome, data.cartao);
+      cartao.atual += anuidadeHome;
+      cartao.previsao += anuidadeHome;
       if (cartao.atual > 0 && (data.cartaoStatus || 'pendente') !== 'pago') {
         const sub = cartao.previsao - cartao.atual > 0.004
           ? `Fatura do mês · previsto ${F.formatar(cartao.previsao)}`
@@ -981,6 +988,11 @@
     });
 
     async function iniciar() {
+      try {
+        cartoesHome = await F.api('/api/cartoes') || [];
+      } catch (err) {
+        cartoesHome = [];
+      }
       periodo = F.criarControladorPeriodo({
         selectAno: document.getElementById('selectAno'),
         selectMes: document.getElementById('selectMes'),
